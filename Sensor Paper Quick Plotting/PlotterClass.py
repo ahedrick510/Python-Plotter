@@ -438,7 +438,7 @@ class Plotter:
                     # Plot Bode plots
                     plt.subplot(2, 1, 1, label = "bode_magnitude")
                     plt.plot(self.x_data_values, df[y_col], '-o' if color_counter % 2 == 0 else '--o', color=colors[color_counter], alpha=1, label=label, linewidth=self.linewidth)
-                    plt.ylabel('Stroke Angle (deg)')
+                    plt.ylabel('Pitch Angle (deg)')
                     plt.grid(which='both', axis='both')
                     if self.ylimits1:
                         plt.ylim(self.ylimits1)
