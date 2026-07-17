@@ -351,7 +351,7 @@ class Window3_Config(tk.Tk):
         self._title_fs    = tk.StringVar(value="")
         self._label_fs    = tk.StringVar(value="")
         self._tick_fs     = tk.StringVar(value="")
-        self._legend_fs   = tk.StringVar(value="5")
+        self._legend_fs   = tk.StringVar(value="")
         self._linewidth   = tk.StringVar(value="2") # default line width
 
         # save options
@@ -360,7 +360,7 @@ class Window3_Config(tk.Tk):
         self._save_png         = tk.BooleanVar(value=False)
         self._png_name         = tk.StringVar(value="")
         self._display_plot     = tk.BooleanVar(value=True)
-        self._save_font_scale  = tk.StringVar(value="1.5")
+        self._save_font_scale  = tk.StringVar(value="1")
 
         # bode-specific
         self._start_freq  = tk.StringVar(value="50")
@@ -826,7 +826,7 @@ class Window3_Config(tk.Tk):
                  font=FONT_B, width=16, anchor="w").pack(side="left")
         make_entry(scale_row, textvariable=self._save_font_scale, width=6).pack(side="left")
         tk.Label(scale_row,
-                 text="  multiplies all font sizes for the saved PNG  (default 1.5)",
+                 text="  multiplies all font sizes for the saved PNG  (default 1)",
                  bg=PANEL, fg=TEXT_DIM, font=FONT_S).pack(side="left", padx=(6, 0))
 
         # Pickle save

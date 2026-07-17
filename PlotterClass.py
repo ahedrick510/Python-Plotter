@@ -344,10 +344,10 @@ class Plotter:
                 by_label1 = dict(zip(labels1, handles1))
                 by_label2 = dict(zip(labels2, handles2))
                 if self.legend_fontsize is False:
-                    ax1.legend(by_label1.values(), by_label1.keys(), loc ='upper left')
+                    ax1.legend(by_label1.values(), by_label1.keys(), loc ='lower left')
                     ax2.legend(by_label2.values(), by_label2.keys(), loc ='lower right')
                 else:
-                    ax1.legend(by_label1.values(), by_label1.keys(), loc ='upper left', fontsize=self.legend_fontsize)
+                    ax1.legend(by_label1.values(), by_label1.keys(), loc ='lower left', fontsize=self.legend_fontsize)
                     ax2.legend(by_label2.values(), by_label2.keys(), loc ='lower right', fontsize=self.legend_fontsize)
             # ax1.grid()
 
@@ -449,7 +449,11 @@ class Plotter:
                     plt.subplot(2, 1, 1, label = "bode_magnitude")
                     # plt.semilogx(freq, magnitude, color=colors[color_counter], alpha=1, label=label)
                     plt.plot(freq, magnitude, color=colors[color_counter], alpha=1, label=label, lw=self.linewidth)
-                    plt.ylabel('Magnitude (abs)')
+                    # plt.ylabel('Magnitude (abs)')
+                    if self.label_fontsize is False:
+                        plt.ylabel('Magnitude (abs)')
+                    else:
+                        plt.ylabel('Magnitude (abs)', fontsize=self.label_fontsize)
                     plt.grid(which='both', axis='both')
                     if self.ylimits1:
                         plt.ylim(self.ylimits1)
@@ -458,8 +462,14 @@ class Plotter:
                     plt.subplot(2, 1, 2, label = "bode_phase")
                     # plt.semilogx(freq, phase, color=colors[color_counter], alpha=1, label=label)
                     plt.plot(freq, phase, color=colors[color_counter], alpha=1, label=label, lw=self.linewidth)
-                    plt.xlabel('Frequency (Hz)')
-                    plt.ylabel('Phase (deg)')
+                    # plt.xlabel('Frequency (Hz)')
+                    # plt.ylabel('Phase (deg)')
+                    if self.label_fontsize is False:
+                        plt.xlabel('Frequency (Hz)')
+                        plt.ylabel('Phase (deg)')
+                    else:
+                        plt.xlabel('Frequency (Hz)', fontsize=self.label_fontsize)
+                        plt.ylabel('Phase (deg)', fontsize=self.label_fontsize)
                     plt.grid(which='both', axis='both')
                     if self.ylimits2:
                         plt.ylim(self.ylimits2)
