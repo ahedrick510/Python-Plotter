@@ -33,6 +33,17 @@ FONT_S    = ("Courier New", 10)
 FONT_L    = ("Courier New", 14, "bold")
 FONT_XL   = ("Courier New", 18, "bold")
 
+# -- Per-dataset style choices --------------------------------------------------
+# "auto" lets PlotterClass pick a sensible default (color-cycling through its
+# default palette, solid line for single-axis/bode, or axis-appropriate
+# solid/dashed for twin-axes). Any other matplotlib-recognized color name /
+# hex code, or linestyle, may be typed directly into the combobox.
+COLOR_CHOICES = ["auto", "tab:blue", "tab:orange", "tab:green", "tab:red", "tab:purple",
+                  "tab:brown", "tab:pink", "tab:gray",
+                  "Other..."]
+LINESTYLE_CHOICES = ["auto", "-", "--", "-.", ":", "Other..."]
+OTHER_LABEL = "Other..."
+
 # -- Helpers ------------------------------------------------------------------
 def _noop():
     """Module-level no-op used to replace save_data_plot on Plotter instances.
@@ -57,6 +68,53 @@ def make_entry(parent, textvariable=None, width=20, **kw):
                  highlightthickness=1, highlightbackground=BORDER,
                  highlightcolor=ACCENT, **kw)
     return e
+
+
+def setup_dark_ttk_style(root):
+    """Configures ttk.Combobox to match the app's dark theme (same CARD
+    background as regular Entry boxes), and sets the Tk option database so
+    the Combobox's popdown list (a plain tk.Listbox under the hood, not a
+    themed ttk widget) matches too. Call once per Tk root, before creating
+    any comboboxes on it."""
+    style = ttk.Style(root)
+    try:
+        style.theme_use("clam")  # 'clam' actually honors fieldbackground/background
+    except tk.TclError:
+        pass
+    style.configure("Dark.TCombobox",
+                     fieldbackground=CARD, background=CARD, foreground=TEXT,
+                     arrowcolor=TEXT, bordercolor=BORDER,
+                     lightcolor=CARD, darkcolor=CARD,
+                     selectbackground=CARD, selectforeground=TEXT,
+                     insertcolor=TEXT)
+    style.map("Dark.TCombobox",
+              fieldbackground=[("readonly", CARD), ("disabled", CARD), ("active", CARD)],
+              foreground=[("disabled", TEXT_DIM)],
+              background=[("active", CARD), ("!active", CARD)])
+    root.option_add("*TCombobox*Listbox.background", CARD)
+    root.option_add("*TCombobox*Listbox.foreground", TEXT)
+    root.option_add("*TCombobox*Listbox.selectBackground", ACCENT)
+    root.option_add("*TCombobox*Listbox.selectForeground", BG)
+    root.option_add("*TCombobox*Listbox.font", FONT_S)
+
+
+def make_combobox(parent, textvariable, values, width=10, other_label=OTHER_LABEL, **kw):
+    """A ttk.Combobox styled to match the app (via the 'Dark.TCombobox' style
+    set up in setup_dark_ttk_style), that is still freely editable - the user
+    can just type any value directly - AND has an explicit 'Other...' entry
+    at the end of the dropdown so that's obvious/discoverable. Picking
+    'Other...' clears the field and focuses it, ready to type a custom value."""
+    cb = ttk.Combobox(parent, textvariable=textvariable, values=values,
+                       width=width, font=FONT_S, style="Dark.TCombobox", **kw)
+
+    def _on_select(event):
+        if textvariable.get() == other_label:
+            textvariable.set("")
+            cb.focus_set()
+            cb.icursor(0)
+
+    cb.bind("<<ComboboxSelected>>", _on_select)
+    return cb
 
 
 def make_button(parent, text, command, accent=False, small=False, **kw):
@@ -99,6 +157,19 @@ def scrollable_frame(parent):
     sb.pack(side="right", fill="y")
 
     def _on_mousewheel(event):
+        # event.widget is whatever widget the pointer is actually over (bind_all
+        # still delivers the real target widget, it just ALSO fires this handler
+        # for every widget in the app). If the pointer is over a Combobox or its
+        # open dropdown list, don't hijack the scroll for the whole page - let
+        # that widget's own default MouseWheel handling scroll just itself.
+        w = event.widget
+        cls = ""
+        try:
+            cls = w.winfo_class()
+        except Exception:
+            pass
+        if cls in ("TCombobox", "Listbox"):
+            return
         canvas.yview_scroll(int(-1 * (event.delta / 120)), "units")
     canvas.bind_all("<MouseWheel>", _on_mousewheel)
     return outer, inner
@@ -331,6 +402,7 @@ class Window3_Config(tk.Tk):
         self.configure(bg=BG)
         self.geometry("820x780")
         self.eval('tk::PlaceWindow . center')
+        setup_dark_ttk_style(self)
 
         # -- shared state --
         self._plotstyle   = tk.StringVar(value="seaborn-talk")
@@ -469,6 +541,46 @@ class Window3_Config(tk.Tk):
                      bg=PANEL, fg=ACCENT2, font=FONT_S).pack(anchor="w")
             return
 
+        # Pre-fill every display/plot-property field from the pickle's own saved
+        # settings, so that hitting "GENERATE PLOT" without touching anything
+        # reproduces EXACTLY what was plotted last time. (Previously these all
+        # defaulted to blank/False, silently discarding the saved title, axis
+        # labels, limits, fontsizes, etc. unless the user retyped them.)
+        self._plotstyle.set(getattr(obj, "plotstyle", self._plotstyle.get()) or "seaborn-talk")
+        self._title.set(obj.title if getattr(obj, "title", False) else "")
+        self._xlabel.set(getattr(obj, "xlabel", "") or "")
+        self._ylabel1.set(getattr(obj, "ylabel1", "") or "")
+        self._ylabel2.set(getattr(obj, "ylabel2", "") or "")
+
+        def _set_limit_vars(lo_var, hi_var, limits):
+            if limits:
+                lo_var.set(str(limits[0]))
+                hi_var.set(str(limits[1]))
+            else:
+                lo_var.set("")
+                hi_var.set("")
+
+        _set_limit_vars(self._xlim_lo, self._xlim_hi, getattr(obj, "xlimits", False))
+        _set_limit_vars(self._ylim1_lo, self._ylim1_hi, getattr(obj, "ylimits1", False))
+        _set_limit_vars(self._ylim2_lo, self._ylim2_hi, getattr(obj, "ylimits2", False))
+
+        self._legend.set(bool(getattr(obj, "legend", True)))
+        self._verbose.set(bool(getattr(obj, "verbose", False)))
+
+        figsize = getattr(obj, "figsize", None)
+        if figsize:
+            self._figw.set(str(figsize[0]))
+            self._figh.set(str(figsize[1]))
+
+        def _set_fs_var(var, value):
+            var.set(str(value) if value not in (False, None) else "")
+
+        _set_fs_var(self._title_fs, getattr(obj, "title_fontsize", False))
+        _set_fs_var(self._label_fs, getattr(obj, "label_fontsize", False))
+        _set_fs_var(self._tick_fs, getattr(obj, "tick_fontsize", False))
+        _set_fs_var(self._legend_fs, getattr(obj, "legend_fontsize", False))
+        self._linewidth.set(str(getattr(obj, "linewidth", 2)))
+
         columns = getattr(obj, "columns", None)
         plot_type = getattr(obj, "plot_type", "unknown")
 
@@ -496,7 +608,7 @@ class Window3_Config(tk.Tk):
             return
 
         section_label(self._pickle_labels_frame,
-                      "COLUMN LABELS  (editable)").pack(fill="x", pady=(0, 8))
+                      "COLUMN STYLE").pack(fill="x", pady=(0, 8))
 
         for fname, col_tuples in columns.items():
             # File header
@@ -505,11 +617,22 @@ class Window3_Config(tk.Tk):
 
             file_rows = []
             for entry in col_tuples:
-                # Unpack regardless of tuple length (single/bode vs twin)
+                # Unpack regardless of tuple length/format. Newer pickles store
+                # (col, [axis,] label, color, linestyle, alpha); older pickles
+                # (saved before per-dataset styling existed) only store
+                # (col, [axis,] label), so default the style fields to "auto".
                 if plot_type == "twin_axes":
-                    col, axis, label = entry
+                    if len(entry) == 6:
+                        col, axis, label, color, linestyle, alpha = entry
+                    else:
+                        col, axis, label = entry
+                        color, linestyle, alpha = "auto", "auto", 1.0
                 else:
-                    col, label = entry
+                    if len(entry) == 5:
+                        col, label, color, linestyle, alpha = entry
+                    else:
+                        col, label = entry
+                        color, linestyle, alpha = "auto", "auto", 1.0
                     axis = None
 
                 row = tk.Frame(self._pickle_labels_frame, bg=PANEL)
@@ -520,15 +643,31 @@ class Window3_Config(tk.Tk):
                 if axis is not None:
                     col_display += f"  [axis {axis}]"
                 tk.Label(row, text=col_display, bg=PANEL, fg=TEXT,
-                         font=FONT_B, width=28, anchor="w").pack(side="left")
+                         font=FONT_B, width=26, anchor="w").grid(row=0, column=0, sticky="w")
 
                 tk.Label(row, text="Label:", bg=PANEL, fg=TEXT_DIM,
-                         font=FONT_S).pack(side="left", padx=(8, 4))
-
+                         font=FONT_S).grid(row=0, column=1, sticky="w", padx=(4, 4))
                 label_var = tk.StringVar(value=label)
-                make_entry(row, textvariable=label_var, width=22).pack(side="left")
+                make_entry(row, textvariable=label_var, width=22).grid(row=0, column=2, sticky="w")
 
-                file_rows.append({"col": col, "axis": axis, "label_var": label_var})
+                tk.Label(row, text="Color:", bg=PANEL, fg=TEXT_DIM,
+                         font=FONT_S).grid(row=1, column=1, sticky="w", padx=(4, 4), pady=(2, 0))
+                color_var = tk.StringVar(value=color)
+                make_combobox(row, color_var, COLOR_CHOICES, width=10).grid(row=1, column=2, sticky="w", pady=(2, 0))
+
+                tk.Label(row, text="Style:", bg=PANEL, fg=TEXT_DIM,
+                         font=FONT_S).grid(row=1, column=3, sticky="w", padx=(8, 4), pady=(2, 0))
+                linestyle_var = tk.StringVar(value=linestyle)
+                make_combobox(row, linestyle_var, LINESTYLE_CHOICES, width=8).grid(row=1, column=4, sticky="w", pady=(2, 0))
+
+                tk.Label(row, text="Alpha:", bg=PANEL, fg=TEXT_DIM,
+                         font=FONT_S).grid(row=1, column=5, sticky="w", padx=(8, 4), pady=(2, 0))
+                alpha_var = tk.StringVar(value=str(alpha))
+                make_entry(row, textvariable=alpha_var, width=5).grid(row=1, column=6, sticky="w", pady=(2, 0))
+
+                file_rows.append({"col": col, "axis": axis, "label_var": label_var,
+                                   "color_var": color_var, "linestyle_var": linestyle_var,
+                                   "alpha_var": alpha_var})
 
             self._pickle_label_vars[fname] = file_rows
 
@@ -609,6 +748,32 @@ class Window3_Config(tk.Tk):
             make_button(card, "+  Add Signal", lambda c=card: self._add_y_row(c),
                         small=True).pack(anchor="w", pady=(6, 0))
 
+    def _add_style_row(self, row, row_dict, row_bg):
+        """Adds Color / Linestyle / Alpha controls on grid row=1 of a signal row
+        (row=0 holds the column/label/etc. controls), and stores the resulting
+        StringVars into row_dict so _do_run() can read them back out."""
+        color_var     = tk.StringVar(value="auto")
+        linestyle_var = tk.StringVar(value="auto")
+        alpha_var     = tk.StringVar(value="1.0")
+
+        tk.Label(row, text="Color:", bg=row_bg, fg=TEXT_DIM,
+                 font=FONT_S, width=6, anchor="w").grid(row=1, column=0, sticky="w", pady=(2, 0))
+        cb_color = make_combobox(row, color_var, COLOR_CHOICES, width=10)
+        cb_color.grid(row=1, column=1, sticky="w", padx=(0, 8), pady=(2, 0))
+
+        tk.Label(row, text="Style:", bg=row_bg, fg=TEXT_DIM,
+                 font=FONT_S, width=6, anchor="w").grid(row=1, column=2, sticky="w", pady=(2, 0))
+        cb_ls = make_combobox(row, linestyle_var, LINESTYLE_CHOICES, width=8)
+        cb_ls.grid(row=1, column=3, sticky="w", padx=(0, 8), pady=(2, 0))
+
+        tk.Label(row, text="Alpha:", bg=row_bg, fg=TEXT_DIM,
+                 font=FONT_S, width=6, anchor="w").grid(row=1, column=4, sticky="w", pady=(2, 0))
+        make_entry(row, textvariable=alpha_var, width=5).grid(row=1, column=5, sticky="w", pady=(2, 0))
+
+        row_dict["color"]     = color_var
+        row_dict["linestyle"] = linestyle_var
+        row_dict["alpha"]     = alpha_var
+
     def _add_y_row(self, card):
         fname  = card._fname
         cols   = card._cols
@@ -650,10 +815,11 @@ class Window3_Config(tk.Tk):
             # Label
             tk.Label(row, text="Label:", bg=row_bg, fg=TEXT_DIM,
                      font=FONT_S, width=6, anchor="w").grid(row=0, column=4, sticky="w")
-            e = make_entry(row, textvariable=label_var, width=14)
+            e = make_entry(row, textvariable=label_var, width=22)
             e.grid(row=0, column=5, sticky="w", padx=(0, 6))
 
             row_dict = {"col": col_var, "label": label_var, "input": input_var}
+            self._add_style_row(row, row_dict, row_bg)
             self._y_rows[fname].append(row_dict)
 
         elif self.mode == "plot_twin_axes":
@@ -669,7 +835,7 @@ class Window3_Config(tk.Tk):
 
             tk.Label(row, text="Label:", bg=row_bg, fg=TEXT_DIM,
                      font=FONT_S, width=6, anchor="w").grid(row=0, column=2, sticky="w")
-            make_entry(row, textvariable=label_var, width=14).grid(row=0, column=3, padx=(0, 8))
+            make_entry(row, textvariable=label_var, width=20).grid(row=0, column=3, padx=(0, 8))
 
             tk.Label(row, text="Axis:", bg=row_bg, fg=TEXT_DIM,
                      font=FONT_S).grid(row=0, column=4, sticky="w")
@@ -680,6 +846,7 @@ class Window3_Config(tk.Tk):
                                highlightthickness=0).grid(row=0, column=4+val, sticky="w", padx=2)
 
             row_dict = {"col": col_var, "label": label_var, "axis": axis_var}
+            self._add_style_row(row, row_dict, row_bg)
             self._y_rows[fname].append(row_dict)
 
         else:  # single axis
@@ -693,9 +860,10 @@ class Window3_Config(tk.Tk):
 
             tk.Label(row, text="Label:", bg=row_bg, fg=TEXT_DIM,
                      font=FONT_S, width=6, anchor="w").grid(row=0, column=2, sticky="w")
-            make_entry(row, textvariable=label_var, width=18).grid(row=0, column=3)
+            make_entry(row, textvariable=label_var, width=26).grid(row=0, column=3)
 
             row_dict = {"col": col_var, "label": label_var}
+            self._add_style_row(row, row_dict, row_bg)
             self._y_rows[fname].append(row_dict)
 
     # -- Bode params ----------------------------------------------------------
@@ -718,7 +886,7 @@ class Window3_Config(tk.Tk):
         outer = tk.Frame(body, bg=PANEL)
         outer.pack(fill="x")
 
-        def row_pair(parent, r, label, var, width=18):
+        def row_pair(parent, r, label, var, width=40):
             tk.Label(parent, text=label, bg=PANEL, fg=TEXT_DIM,
                      font=FONT_S, width=14, anchor="w").grid(row=r, column=0, sticky="w", pady=3)
             make_entry(parent, textvariable=var, width=width).grid(row=r, column=1, sticky="w")
@@ -753,7 +921,7 @@ class Window3_Config(tk.Tk):
         make_entry(lim_row, textvariable=self._xlim_lo, width=8).pack(side="left")
         tk.Label(lim_row, text=" to ", bg=PANEL, fg=TEXT_DIM, font=FONT_S).pack(side="left")
         make_entry(lim_row, textvariable=self._xlim_hi, width=8).pack(side="left")
-        tk.Label(lim_row, text="  (leave blank for auto)", bg=PANEL, fg=TEXT_DIM, font=FONT_S).pack(side="left")
+        tk.Label(lim_row, text="  (blank = auto limits)", bg=PANEL, fg=TEXT_DIM, font=FONT_S).pack(side="left")
 
         tk.Label(outer, text="Y1 Limits", bg=PANEL, fg=TEXT_DIM,
                  font=FONT_S, width=14, anchor="w").grid(row=11, column=0, sticky="w", pady=3)
@@ -780,7 +948,7 @@ class Window3_Config(tk.Tk):
                 self._y2_entry_frame.grid_remove()
 
         # Figure size + font sizes
-        section_label(body, "FIGURE & FONT SIZES (leave blank for defaults)").pack(fill="x", pady=(16, 8))
+        section_label(body, "FIGURE & FONT SIZES (blank = defaults)").pack(fill="x", pady=(16, 8))
         sz = tk.Frame(body, bg=PANEL)
         sz.pack(anchor="w")
 
@@ -1005,19 +1173,23 @@ class Window3_Config(tk.Tk):
             plotpickle.legend_fontsize = plotter.legend_fontsize
             plotpickle.linewidth       = plotter.linewidth
 
-            # Apply any edited labels from the GUI back onto the loaded object
+            # Apply any edited label/color/linestyle/alpha values from the GUI
+            # back onto the loaded object
             if self._pickle_label_vars:
                 new_columns = {}
                 for fname, rows in self._pickle_label_vars.items():
                     tuples = []
                     for rd in rows:
-                        col   = rd["col"]
-                        axis  = rd["axis"]
-                        label = rd["label_var"].get().strip() or col
+                        col       = rd["col"]
+                        axis      = rd["axis"]
+                        label     = rd["label_var"].get().strip() or col
+                        color     = rd["color_var"].get().strip() or "auto"
+                        linestyle = rd["linestyle_var"].get().strip() or "auto"
+                        alpha     = rd["alpha_var"].get().strip() or "1.0"
                         if axis is not None:          # twin axes
-                            tuples.append((col, axis, label))
+                            tuples.append((col, axis, label, color, linestyle, alpha))
                         else:                         # single axis / bode
-                            tuples.append((col, label))
+                            tuples.append((col, label, color, linestyle, alpha))
                     new_columns[fname] = tuple(tuples)
                 plotpickle.columns = new_columns
 
@@ -1048,9 +1220,12 @@ class Window3_Config(tk.Tk):
             for fname, rows in self._y_rows.items():
                 tuples = []
                 for rd in rows:
-                    col = rd["col"].get()
-                    lbl = rd["label"].get().strip() or col
-                    tuples.append((col, lbl))
+                    col       = rd["col"].get()
+                    lbl       = rd["label"].get().strip() or col
+                    color     = rd["color"].get().strip() or "auto"
+                    linestyle = rd["linestyle"].get().strip() or "auto"
+                    alpha     = rd["alpha"].get().strip() or "1.0"
+                    tuples.append((col, lbl, color, linestyle, alpha))
                 columns[fname] = tuple(tuples)
             plotter.columns = columns
             plotter.save_data_plot = _noop  # handled by _gui_save
@@ -1074,10 +1249,13 @@ class Window3_Config(tk.Tk):
             for fname, rows in self._y_rows.items():
                 tuples = []
                 for rd in rows:
-                    col  = rd["col"].get()
-                    lbl  = rd["label"].get().strip() or col
-                    axis = rd["axis"].get()
-                    tuples.append((col, axis, lbl))
+                    col       = rd["col"].get()
+                    lbl       = rd["label"].get().strip() or col
+                    axis      = rd["axis"].get()
+                    color     = rd["color"].get().strip() or "auto"
+                    linestyle = rd["linestyle"].get().strip() or "auto"
+                    alpha     = rd["alpha"].get().strip() or "1.0"
+                    tuples.append((col, axis, lbl, color, linestyle, alpha))
                 columns[fname] = tuple(tuples)
             plotter.columns = columns
             plotter.save_data_plot = _noop  # handled by _gui_save
@@ -1107,13 +1285,16 @@ class Window3_Config(tk.Tk):
                     out_col   = rd["col"].get()
                     input_key = rd["input"].get()   # "filename :: colname"
                     lbl       = rd["label"].get().strip() or out_col
+                    color     = rd["color"].get().strip() or "auto"
+                    linestyle = rd["linestyle"].get().strip() or "auto"
+                    alpha     = rd["alpha"].get().strip() or "1.0"
                     if " :: " in input_key:
                         in_fname, in_col = input_key.split(" :: ", 1)
                     else:
                         in_fname, in_col = fname, input_key
                     if first_in_fname is None:
                         first_in_fname, first_in_col = in_fname, in_col
-                    pairs.append((fname, out_col, in_fname, in_col, lbl))
+                    pairs.append((fname, out_col, in_fname, in_col, lbl, color, linestyle, alpha))
 
             if not pairs:
                 messagebox.showerror("Error", "No output signals configured.")
@@ -1126,8 +1307,8 @@ class Window3_Config(tk.Tk):
                 self.dataframes[first_in_fname][first_in_col])
 
             columns = {}
-            for fname, out_col, in_fname, in_col, lbl in pairs:
-                columns.setdefault(fname, []).append((out_col, lbl))
+            for fname, out_col, in_fname, in_col, lbl, color, linestyle, alpha in pairs:
+                columns.setdefault(fname, []).append((out_col, lbl, color, linestyle, alpha))
             plotter.columns = {f: tuple(v) for f, v in columns.items()}
 
             plotter.save_data_plot = _noop   # handled by _gui_save

@@ -23,6 +23,12 @@ import scienceplots
 
 # Plotter class
 class Plotter:
+    # Default color cycle used whenever a dataset's color is left as "auto" (or blank).
+    # Kept as a class attribute so both the CLI prompts and the GUI can reference the
+    # same palette / cycle length.
+    DEFAULT_COLORS = ['tab:blue', 'tab:orange', 'tab:green', 'tab:red', 'tab:purple',
+                       'tab:brown', 'tab:pink', 'tab:gray', 'tab:olive', 'tab:cyan']
+
     def __init__(self, foldername, plotstyle, verbose, title, xlabel, ylabel1, ylabel2, xlimits, ylimits1, ylimits2, legend, figsize, title_fontsize, label_fontsize, tick_fontsize, legend_fontsize, linewidth):
         self.foldername = foldername # folder name where the data is stored
         self.plotstyle = plotstyle # plot style to use
@@ -41,6 +47,21 @@ class Plotter:
         self.tick_fontsize = tick_fontsize # tick font size
         self.legend_fontsize = legend_fontsize # legend font size
         self.linewidth = linewidth # line width for plots
+
+    def _resolve_style(self, color, linestyle, alpha, counter, default_color=None, default_linestyle='-'):
+        # Resolves the per-dataset color/linestyle/alpha that should actually be used for
+        # plotting. "auto" (or blank/None) color falls back to the default color cycle
+        # (or an explicit default_color, e.g. for twin-axes), so a pickle that stored
+        # "auto" will always reproduce the same colors on replot (same order = same result).
+        if not color or color == 'auto':
+            color = default_color if default_color else self.DEFAULT_COLORS[counter % len(self.DEFAULT_COLORS)]
+        if not linestyle or linestyle == 'auto':
+            linestyle = default_linestyle
+        try:
+            alpha = 1.0 if alpha in (None, '', 'auto') else float(alpha)
+        except (TypeError, ValueError):
+            alpha = 1.0
+        return color, linestyle, alpha
 
     def plot_pickle(self):
         # Load a previously saved pickle file containing a Plotter class instance
@@ -70,7 +91,9 @@ class Plotter:
         plotpickle.label_fontsize = self.label_fontsize # update label fontsize
         plotpickle.tick_fontsize = self.tick_fontsize # update tick fontsize
         plotpickle.legend_fontsize = self.legend_fontsize # update legend fontsize
-
+        plotpickle.linewidth = self.linewidth # update linewidth (previously missing, so a
+                                               # re-loaded pickle would silently keep the OLD
+                                               # linewidth instead of picking up a new setting)
 
         plotpickle.plot_data()
 
@@ -158,16 +181,21 @@ class Plotter:
             cur_cols = []
             for idx in y_idx_int:
                 label = input(f"\nEnter label for column {idx} for {file} (or press Enter to use column name): ")
-                cur_cols.append((df.columns[idx], label if label else df.columns[idx]))
+                color = input(f"Enter color for column {idx} for {file} (or press Enter for auto): ")
+                linestyle = input(f"Enter linestyle for column {idx} for {file} (-, --, -., : | Enter for '-'): ")
+                alpha = input(f"Enter alpha (0-1) for column {idx} for {file} (or press Enter for 1.0): ")
+                cur_cols.append((df.columns[idx], label if label else df.columns[idx],
+                                  color if color else 'auto', linestyle if linestyle else '-',
+                                  alpha if alpha else 1.0))
             
-            # Store as list of tuples
+            # Store as list of tuples: (column, label, color, linestyle, alpha)
             self.columns[file] = tuple(cur_cols)
 
         if self.verbose:
             print("\nSelected columns for plotting:")
             for file, col in self.columns.items():
-                for (y_col, lab) in self.columns[file]:
-                    print(f"{file}: y -> {y_col}, label -> {lab}")
+                for (y_col, lab, color, linestyle, alpha) in self.columns[file]:
+                    print(f"{file}: y -> {y_col}, label -> {lab}, color -> {color}, linestyle -> {linestyle}, alpha -> {alpha}")
             print("\n\n\n\n")
         
         self.plot_data()
@@ -205,16 +233,21 @@ class Plotter:
             for idx in y_idx_int:
                 label = input(f"\nEnter label for column {idx} for {file} (or press Enter to use column name): ")
                 y_axis = int(input(f"\nIs this y-axis for the first or second axis? (Enter 1 or 2): "))
-                cur_cols.append((df.columns[idx], y_axis, label if label else df.columns[idx]))
+                color = input(f"Enter color for column {idx} for {file} (or press Enter for auto): ")
+                linestyle = input(f"Enter linestyle for column {idx} for {file} (-, --, -., : | Enter for default): ")
+                alpha = input(f"Enter alpha (0-1) for column {idx} for {file} (or press Enter for 1.0): ")
+                cur_cols.append((df.columns[idx], y_axis, label if label else df.columns[idx],
+                                  color if color else 'auto', linestyle if linestyle else 'auto',
+                                  alpha if alpha else 1.0))
             
-            # Store as list of tuples
+            # Store as list of tuples: (column, axis, label, color, linestyle, alpha)
             self.columns[file] = tuple(cur_cols)
 
         if self.verbose:
             print("\nSelected columns for plotting:")
             for file, col in self.columns.items():
-                for (y_col, y_ax, lab) in self.columns[file]:
-                    print(f"{file}: y -> {y_col}, y-axis {y_ax}, label -> {lab}")
+                for (y_col, y_ax, lab, color, linestyle, alpha) in self.columns[file]:
+                    print(f"{file}: y -> {y_col}, y-axis {y_ax}, label -> {lab}, color -> {color}, linestyle -> {linestyle}, alpha -> {alpha}")
             print("\n\n\n\n")
 
         self.plot_data()
@@ -255,34 +288,59 @@ class Plotter:
             cur_cols = []
             for idx in y_idx_int:
                 label = input(f"\nEnter label for signal {idx} for {file} (or press Enter to use column name): ")
-                cur_cols.append((df.columns[idx], label if label else df.columns[idx]))
+                color = input(f"Enter color for signal {idx} for {file} (or press Enter for auto): ")
+                linestyle = input(f"Enter linestyle for signal {idx} for {file} (-, --, -., : | Enter for '-'): ")
+                alpha = input(f"Enter alpha (0-1) for signal {idx} for {file} (or press Enter for 1.0): ")
+                cur_cols.append((df.columns[idx], label if label else df.columns[idx],
+                                  color if color else 'auto', linestyle if linestyle else '-',
+                                  alpha if alpha else 1.0))
             
-            # Store as list of tuples
+            # Store as list of tuples: (column, label, color, linestyle, alpha)
             self.columns[file] = tuple(cur_cols)
 
         if self.verbose:
             print("\nSelected columns for plotting:")
             for file, col in self.columns.items():
-                for (y_col, lab) in self.columns[file]:
-                    print(f"{file}: y -> {y_col}, label -> {lab}")
+                for (y_col, lab, color, linestyle, alpha) in self.columns[file]:
+                    print(f"{file}: y -> {y_col}, label -> {lab}, color -> {color}, linestyle -> {linestyle}, alpha -> {alpha}")
             print("\n\n\n\n")
         
         self.plot_data()
 
     def plot_data(self):
         # Plots the selected data with given customizations.
+
+        # Reset rcParams to matplotlib's defaults before applying the chosen style.
+        # WHY: matplotlib style sheets are applied ADDITIVELY - plt.style.use() only
+        # overrides the params the style sheet explicitly sets, it does NOT reset
+        # everything else back first. So if 'science-ieee' (which sets a small
+        # font.size) was used on a previous call, and the NEXT call uses a style
+        # that never mentions font.size (e.g. 'seaborn-talk'), the small font size
+        # leaks through and silently persists. This is exactly the bug where
+        # "science-ieee" text still looks small even on later, different-style
+        # plots. Resetting first makes every call to plot_data() start from a
+        # clean, identical baseline no matter what was plotted before it.
+        plt.rcdefaults()
+
         # Set plot style
         if self.plotstyle == 'seaborn-talk':
-            plt.style.use('seaborn-talk')
+            try:
+                plt.style.use('seaborn-talk')
+            except OSError:
+                # matplotlib >= 3.6 renamed the built-in seaborn styles
+                plt.style.use('seaborn-v0_8-talk')
         elif self.plotstyle == 'science':
             plt.style.use('science')
         elif self.plotstyle == 'science-ieee':
             plt.style.use(['science','ieee'])
         else:
             print("Invalid plot style. Using default.")
-            plt.style.use('seaborn-talk')
-        colors = ['tab:blue', 'tab:orange', 'tab:green', 'tab:red', 'tab:purple', 'tab:brown', 'tab:pink', 'tab:gray', 'tab:olive', 'tab:cyan']
-        
+            try:
+                plt.style.use('seaborn-talk')
+            except OSError:
+                plt.style.use('seaborn-v0_8-talk')
+
+
 
         if self.plot_type == 'twin_axes':
             if not self.figsize:
@@ -290,18 +348,35 @@ class Plotter:
             fig, ax1 = plt.subplots(figsize=self.figsize)
             ax2 = ax1.twinx()
             
+            # Default (axis-based) colors/linestyles - used for spine/tick coloring and
+            # as the "auto" fallback for any dataset that doesn't specify its own color.
             ax1_color = 'tab:blue'
             ax2_color = 'tab:orange'
 
+            counter = 0
             for file, df in self.dataframes.items():
-                for (y_col, y_ax, label) in self.columns[file]:
-                    if y_ax == 1:
-                        ax1.plot(np.linspace(self.x_data_values[0],self.x_data_values[-1],len(df[y_col])), df[y_col], color=ax1_color, alpha=1, label=label, lw=self.linewidth)  
+                for entry in self.columns[file]:
+                    # Support both the new 6-tuple format (with style overrides) and the
+                    # old 3-tuple format (col, axis, label) for backwards compatibility
+                    # with pickles saved before this feature existed.
+                    if len(entry) == 6:
+                        y_col, y_ax, label, color, linestyle, alpha = entry
                     else:
-                        ax2.plot(np.linspace(self.x_data_values[0],self.x_data_values[-1],len(df[y_col])), df[y_col], color=ax2_color, alpha=1, linestyle = "--", label=label, lw=self.linewidth)
+                        y_col, y_ax, label = entry
+                        color, linestyle, alpha = 'auto', 'auto', 1.0
 
+                    default_color = ax1_color if y_ax == 1 else ax2_color
+                    default_linestyle = '-' if y_ax == 1 else '--'
+                    c, ls, a = self._resolve_style(color, linestyle, alpha, counter,
+                                                    default_color=default_color,
+                                                    default_linestyle=default_linestyle)
+                    target_ax = ax1 if y_ax == 1 else ax2
+                    target_ax.plot(np.linspace(self.x_data_values[0], self.x_data_values[-1], len(df[y_col])),
+                                    df[y_col], color=c, alpha=a, linestyle=ls, label=label, lw=self.linewidth)
+                    counter += 1
 
-            # set axis colors
+            # set axis (spine/tick/label) colors - these stay tied to the axis, not to
+            # any individual dataset's color override
             ax1.yaxis.label.set_color(ax1_color)
             ax1.spines['left'].set_color(ax1_color)
             ax1.tick_params(axis='y', colors=ax1_color)
@@ -361,8 +436,19 @@ class Plotter:
 
             color_counter = 0
             for file, df in self.dataframes.items():
-                for (y_col, label) in self.columns[file]:
-                    plt.plot(np.linspace(self.x_data_values[0],self.x_data_values[-1],len(df[y_col])), df[y_col], color=colors[color_counter % len(colors)], alpha=1, label=label, lw=self.linewidth)
+                for entry in self.columns[file]:
+                    # Support both the new 5-tuple format (with style overrides) and the
+                    # old 2-tuple format (col, label) for backwards compatibility with
+                    # pickles saved before this feature existed.
+                    if len(entry) == 5:
+                        y_col, label, color, linestyle, alpha = entry
+                    else:
+                        y_col, label = entry
+                        color, linestyle, alpha = 'auto', '-', 1.0
+
+                    c, ls, a = self._resolve_style(color, linestyle, alpha, color_counter)
+                    plt.plot(np.linspace(self.x_data_values[0], self.x_data_values[-1], len(df[y_col])),
+                              df[y_col], color=c, alpha=a, linestyle=ls, label=label, lw=self.linewidth)
                     color_counter += 1
 
             if self.title:
@@ -406,7 +492,16 @@ class Plotter:
 
             color_counter = 0
             for file, df in self.dataframes.items():
-                for (y_col, label) in self.columns[file]:
+                for entry in self.columns[file]:
+                    # Support both the new 5-tuple format (with style overrides) and the
+                    # old 2-tuple format (col, label) for backwards compatibility with
+                    # pickles saved before this feature existed.
+                    if len(entry) == 5:
+                        y_col, label, color, linestyle, alpha = entry
+                    else:
+                        y_col, label = entry
+                        color, linestyle, alpha = 'auto', '-', 1.0
+                    c, ls, a = self._resolve_style(color, linestyle, alpha, color_counter)
 
                     # Subtract mean to remove DC component and skip samples if specified
                     input_signal = self.x_data_values - np.mean(self.x_data_values)
@@ -447,8 +542,7 @@ class Plotter:
 
                     # Plot Bode plots
                     plt.subplot(2, 1, 1, label = "bode_magnitude")
-                    # plt.semilogx(freq, magnitude, color=colors[color_counter], alpha=1, label=label)
-                    plt.plot(freq, magnitude, color=colors[color_counter], alpha=1, label=label, lw=self.linewidth)
+                    plt.plot(freq, magnitude, color=c, alpha=a, linestyle=ls, label=label, lw=self.linewidth)
                     # plt.ylabel('Magnitude (abs)')
                     if self.label_fontsize is False:
                         plt.ylabel('Magnitude (abs)')
@@ -460,8 +554,7 @@ class Plotter:
                     plt.xlim(self.xlimits if self.xlimits else (self.start_freq, self.end_freq))
 
                     plt.subplot(2, 1, 2, label = "bode_phase")
-                    # plt.semilogx(freq, phase, color=colors[color_counter], alpha=1, label=label)
-                    plt.plot(freq, phase, color=colors[color_counter], alpha=1, label=label, lw=self.linewidth)
+                    plt.plot(freq, phase, color=c, alpha=a, linestyle=ls, label=label, lw=self.linewidth)
                     # plt.xlabel('Frequency (Hz)')
                     # plt.ylabel('Phase (deg)')
                     if self.label_fontsize is False:
