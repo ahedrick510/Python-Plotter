@@ -12,9 +12,11 @@
 # The user can customize the plot with titles, axis labels, axis limits, and legend options
 
 import data
+import matplotlib
 import numpy as np
 import pandas as pd
 import matplotlib.pyplot as plt
+import matplotlib
 import os
 import pickle
 from scipy.io import loadmat
@@ -370,122 +372,121 @@ class Plotter:
             self.save_data_plot()
             # plt.show()
 
-        elif self.plot_type == 'single_axis':
-            if not self.figsize:
-                self.figsize = (10, 6)
-            plt.figure(figsize=self.figsize)
-
-            color_counter = 0
-            for file, df in self.dataframes.items():
-                for (y_col, label) in self.columns[file]:
-
-                    # Subtract mean to remove DC component and notch filter 60 Hz
-                    output_signal = df[y_col] - np.mean(df[y_col]) # remove DC component
-                    samp_rate = 10000  # hardcoded sampling rate for notch filter, should be updated to be user input or read from file
-                    b, a = iirnotch(60, 30, samp_rate)
-                    output_signal = filtfilt(b, a, output_signal)
-                    print("Applying 60 Hz notch filter to remove noise from power lines")
-
-                    # Apply Savitzky-Golay filter to smooth the signal
-                    output_signal = savgol_filter(output_signal, 201, 3)  # window size 201, polynomial order 3
-                    print("Applying Savitzky-Golay filter to smooth the signal")
-
-                    plt.plot(np.linspace(self.x_data_values[0],self.x_data_values[-1],len(df[y_col])), output_signal, color=colors[color_counter % len(colors)], alpha=1, label=label, linewidth=self.linewidth)
-                    color_counter += 1
-
-            if self.title:
-                if self.title_fontsize is False:
-                    plt.title(self.title)
-                else:
-                    plt.title(self.title, fontsize=self.title_fontsize)
-            if self.label_fontsize is False:
-                plt.xlabel(self.xlabel)
-                plt.ylabel(self.ylabel1)
-            else:
-                plt.xlabel(self.xlabel, fontsize=self.label_fontsize)
-                plt.ylabel(self.ylabel1, fontsize=self.label_fontsize)
-            if self.tick_fontsize is False:
-                plt.tick_params(axis='x')  # Change x-axis tick label font size
-                plt.tick_params(axis='y')  # Change y-axis tick label font size
-            else:
-                plt.tick_params(axis='x', labelsize=self.tick_fontsize)  # Change x-axis tick label font size
-                plt.tick_params(axis='y', labelsize=self.tick_fontsize)  # Change y-axis tick label font size
-            if self.xlimits:
-                plt.xlim(self.xlimits)
-            if self.ylimits1:
-                plt.ylim(self.ylimits1)
-            if self.legend:
-                # remove duplicate labels in legend
-                handles, labels = plt.gca().get_legend_handles_labels()
-                by_label = dict(zip(labels, handles))
-                if self.legend_fontsize is False:
-                    plt.legend(by_label.values(), by_label.keys(), loc = 'lower right')
-                else:
-                    plt.legend(by_label.values(), by_label.keys(), fontsize=self.legend_fontsize)
-            # plt.grid()
-
-            self.save_data_plot()
-            # plt.show()
-
-
-        # #################################### Plot data for PVDF wing sensor
-
         # elif self.plot_type == 'single_axis':
         #     if not self.figsize:
         #         self.figsize = (10, 6)
         #     plt.figure(figsize=self.figsize)
 
-        #     color_counter = 1
+        #     color_counter = 0
         #     for file, df in self.dataframes.items():
         #         for (y_col, label) in self.columns[file]:
-        #             # Plot Bode plots
-        #             plt.subplot(2, 1, 1, label = "bode_magnitude")
-        #             plt.plot(self.x_data_values, df[y_col], '-o' if color_counter % 2 == 0 else '--o', color=colors[color_counter], alpha=1, label=label, linewidth=self.linewidth)
-        #             plt.ylabel('Pitch Angle (deg)')
-        #             plt.grid(which='both', axis='both')
-        #             if self.ylimits1:
-        #                 plt.ylim(self.ylimits1)
-        #             plt.xlim(self.xlimits if self.xlimits else (self.x_data_values[0], self.x_data_values[-1]))
 
-        #             plt.subplot(2, 1, 2, label = "bode_phase")
-        #             plt.plot(self.x_data_values, df["phase_strk (deg)"], '-o' if color_counter % 2 == 0 else '--o', color=colors[color_counter], alpha=1, label=label, linewidth=self.linewidth)
-        #             plt.xlabel('Frequency (Hz)')
-        #             plt.ylabel('Phase (deg)')
-        #             plt.grid(which='both', axis='both')
-        #             if self.ylimits2:
-        #                 plt.ylim(self.ylimits2)
-        #             plt.xlim(self.xlimits if self.xlimits else (self.x_data_values[0], self.x_data_values[-1]))
+        #             # Subtract mean to remove DC component and notch filter 60 Hz
+        #             output_signal = df[y_col] - np.mean(df[y_col]) # remove DC component
+        #             samp_rate = 10000  # hardcoded sampling rate for notch filter, should be updated to be user input or read from file
+        #             b, a = iirnotch(60, 30, samp_rate)
+        #             output_signal = filtfilt(b, a, output_signal)
+        #             print("Applying 60 Hz notch filter to remove noise from power lines")
 
-        #             color_counter -= 1
+        #             # Apply Savitzky-Golay filter to smooth the signal
+        #             output_signal = savgol_filter(output_signal, 201, 3)  # window size 201, polynomial order 3
+        #             print("Applying Savitzky-Golay filter to smooth the signal")
 
+        #             plt.plot(np.linspace(self.x_data_values[0],self.x_data_values[-1],len(df[y_col])), output_signal, color=colors[color_counter % len(colors)], alpha=1, label=label, linewidth=self.linewidth)
+        #             color_counter += 1
 
         #     if self.title:
         #         if self.title_fontsize is False:
         #             plt.title(self.title)
         #         else:
         #             plt.title(self.title, fontsize=self.title_fontsize)
+        #     if self.label_fontsize is False:
+        #         plt.xlabel(self.xlabel)
+        #         plt.ylabel(self.ylabel1)
+        #     else:
+        #         plt.xlabel(self.xlabel, fontsize=self.label_fontsize)
+        #         plt.ylabel(self.ylabel1, fontsize=self.label_fontsize)
         #     if self.tick_fontsize is False:
         #         plt.tick_params(axis='x')  # Change x-axis tick label font size
         #         plt.tick_params(axis='y')  # Change y-axis tick label font size
         #     else:
         #         plt.tick_params(axis='x', labelsize=self.tick_fontsize)  # Change x-axis tick label font size
         #         plt.tick_params(axis='y', labelsize=self.tick_fontsize)  # Change y-axis tick label font size
+        #     if self.xlimits:
+        #         plt.xlim(self.xlimits)
+        #     if self.ylimits1:
+        #         plt.ylim(self.ylimits1)
         #     if self.legend:
+        #         # remove duplicate labels in legend
         #         handles, labels = plt.gca().get_legend_handles_labels()
-        #         # Pass reversed lists to the legend
-                
-        #         # # remove duplicate labels in legend
-        #         # handles, labels = plt.gca().get_legend_handles_labels()
-        #         # by_label = dict(zip(labels, handles))
+        #         by_label = dict(zip(labels, handles))
         #         if self.legend_fontsize is False:
-        #             # plt.legend(by_label.values(), by_label.keys(), loc = 'lower right')
-        #             plt.legend(handles[::-1], labels[::-1], loc = 'upper right')        # reverses order of legend to match stroke bode plot
+        #             plt.legend(by_label.values(), by_label.keys(), loc = 'lower right')
         #         else:
-        #             # plt.legend(by_label.values(), by_label.keys(), fontsize=self.legend_fontsize)
-        #             plt.legend(handles[::-1], labels[::-1], fontsize=self.legend_fontsize, loc = 'upper right')
+        #             plt.legend(by_label.values(), by_label.keys(), fontsize=self.legend_fontsize)
+        #     # plt.grid()
 
         #     self.save_data_plot()
         #     # plt.show()
+
+
+        #################################### Plot data for PVDF wing sensor
+
+        elif self.plot_type == 'single_axis':
+            if not self.figsize:
+                self.figsize = (10, 6)
+            plt.figure(figsize=self.figsize)
+
+            color_counter = 1
+            for file, df in self.dataframes.items():
+                for (y_col, label) in self.columns[file]:
+                    # Plot Bode plots
+                    plt.subplot(2, 1, 1, label = "bode_magnitude")
+                    plt.plot(self.x_data_values, df[y_col], '-o' if color_counter % 2 == 0 else '--o', color=colors[color_counter], alpha=1, label=label, linewidth=self.linewidth)
+                    plt.ylabel('Pitch Angle (deg)')
+                    plt.grid(which='both', axis='both')
+                    if self.ylimits1:
+                        plt.ylim(self.ylimits1)
+                    plt.xlim(self.xlimits if self.xlimits else (self.x_data_values[0], self.x_data_values[-1]))
+                    if self.tick_fontsize:
+                        plt.tick_params(axis='both', which='major', labelsize=self.tick_fontsize)  # Change both axes major tick label font size
+
+                    plt.subplot(2, 1, 2, label = "bode_phase")
+                    plt.plot(self.x_data_values, df["phase_strk (deg)"], '-o' if color_counter % 2 == 0 else '--o', color=colors[color_counter], alpha=1, label=label, linewidth=self.linewidth)
+                    plt.xlabel('Frequency (Hz)')
+                    plt.ylabel('Phase (deg)')
+                    plt.grid(which='both', axis='both')
+                    if self.ylimits2:
+                        plt.ylim(self.ylimits2)
+                    plt.xlim(self.xlimits if self.xlimits else (self.x_data_values[0], self.x_data_values[-1]))
+                    if self.tick_fontsize:
+                        plt.tick_params(axis='both', which='major', labelsize=self.tick_fontsize)  # Change both axes major tick label font size
+
+                    color_counter -= 1
+
+
+            if self.title:
+                if self.title_fontsize is False:
+                    plt.title(self.title)
+                else:
+                    plt.title(self.title, fontsize=self.title_fontsize)
+
+            if self.legend:
+                handles, labels = plt.gca().get_legend_handles_labels()
+                # Pass reversed lists to the legend
+                
+                # # remove duplicate labels in legend
+                # handles, labels = plt.gca().get_legend_handles_labels()
+                # by_label = dict(zip(labels, handles))
+                if self.legend_fontsize is False:
+                    # plt.legend(by_label.values(), by_label.keys(), loc = 'lower right')
+                    plt.legend(handles[::-1], labels[::-1], loc = 'lower left')        # reverses order of legend to match stroke bode plot
+                else:
+                    # plt.legend(by_label.values(), by_label.keys(), fontsize=self.legend_fontsize)
+                    plt.legend(handles[::-1], labels[::-1], fontsize=self.legend_fontsize, loc = 'lower left')
+
+            self.save_data_plot()
+            # plt.show()
 
         elif self.plot_type == 'bode':
             if not self.figsize:
