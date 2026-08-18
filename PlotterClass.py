@@ -310,16 +310,6 @@ class Plotter:
     def plot_data(self):
         # Plots the selected data with given customizations.
 
-        # Reset rcParams to matplotlib's defaults before applying the chosen style.
-        # WHY: matplotlib style sheets are applied ADDITIVELY - plt.style.use() only
-        # overrides the params the style sheet explicitly sets, it does NOT reset
-        # everything else back first. So if 'science-ieee' (which sets a small
-        # font.size) was used on a previous call, and the NEXT call uses a style
-        # that never mentions font.size (e.g. 'seaborn-talk'), the small font size
-        # leaks through and silently persists. This is exactly the bug where
-        # "science-ieee" text still looks small even on later, different-style
-        # plots. Resetting first makes every call to plot_data() start from a
-        # clean, identical baseline no matter what was plotted before it.
         plt.rcdefaults()
 
         # Set plot style
@@ -333,6 +323,20 @@ class Plotter:
             plt.style.use('science')
         elif self.plotstyle == 'science-ieee':
             plt.style.use(['science','ieee'])
+            # ieee.mplstyle hard-codes font.size: 8, calibrated for its own
+            # default figure width of 3.3in (a single column of a two-column
+            # IEEE paper). axes.labelsize / xtick.labelsize / legend.fontsize
+            # are all left unset by that style sheet, so they silently
+            # inherit this same 8pt too. If a wider custom figsize is used
+            # (very common here), that fixed 8pt becomes proportionally tiny
+            # on the larger canvas - this is the "science-ieee fonts are
+            # smaller than expected" issue. Rescale the base font size to the
+            # actual figsize width so text keeps the same RELATIVE size the
+            # style was designed to have, regardless of what figsize is used.
+            IEEE_DEFAULT_WIDTH_IN = 3.3
+            if self.figsize:
+                scale = self.figsize[0] / IEEE_DEFAULT_WIDTH_IN
+                plt.rcParams['font.size'] = plt.rcParams['font.size'] * scale
         else:
             print("Invalid plot style. Using default.")
             try:
@@ -477,7 +481,7 @@ class Plotter:
                 handles, labels = plt.gca().get_legend_handles_labels()
                 by_label = dict(zip(labels, handles))
                 if self.legend_fontsize is False:
-                    plt.legend(by_label.values(), by_label.keys(), loc = 'lower right')
+                    plt.legend(by_label.values(), by_label.keys())
                 else:
                     plt.legend(by_label.values(), by_label.keys(), fontsize=self.legend_fontsize)
             # plt.grid()
