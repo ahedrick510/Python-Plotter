@@ -1,26 +1,37 @@
-# Python-Plotter
-## Easily plot data from one experiment or multiple related experiments
+# Plotter
 
-### Top Level Explanation:
-`PlotterClass.py` allows the user to compare data from multiple trials on one python plot. Every trial must be the same length of time. There are three types of plots: standard 2D plot, twin-axis 2D plot, and bode plot. The user is prompted to select which files they want to plot and which column(s) from each file. The user is also asked whether they want to save the data as a pickle file for plotting again later (will plot same data with new plot settings) and if they want to save the plot as a png. Plots and Pickles are saved in corresponding folders in the specified path from `foldername`.
+Run the GUI:  `python PlotterGUI.py`   (keep all files and the `gui/` folder together)
 
-### New Instructions:
-0. Install packages: `numpy`, `pandas`, `matplotlib`, `os`, `scipy`, `pickle`, and `tkinter`. `scienceplots` recommended but not required.
-1. Navigate to the folder which contains both `PlotterClass.py` and `PlotterGUI.py`. Run `PlotterGUI.py` in the terminal and follow the prompts. See Functions below for list of possible graphs you can create.
+## What lives where
 
-### Functions:
-- `plot_pickle()`: Plots from a pickle file. Cannot reselect data, but you can change plot visualization parameters.
-- `plot_single_axis()`: Plots all selected data on a single axis.
-- `plot_twin_axes()`: Plots all selected data on two different axes. User selects which axis for each array. 
-- `plot_bode(start_freq, end_freq, sampling_rate)`: Creates Bode plots on the same axes for user-selected input and output signal(s). Smoothing function in `PlotterClass.py` can be commented out.
+| File | Job | Needs tkinter? |
+|---|---|---|
+| `PlotterGUI.py` | **Start here.** Only decides the order of the 3 screens | yes |
+| `gui/mode_window.py` | Screen 1: pick the plot type | yes |
+| `gui/file_window.py` | Screen 2: pick the folder + files | yes |
+| `gui/config_window.py` | Screen 3: properties + SAVE OPTIONS + Generate | yes |
+| `gui/signal_panel.py` | The column / signal pickers (single, twin, bode) | yes |
+| `gui/pickle_panel.py` | The "plot from pickle" picker | yes |
+| `gui/theme.py`, `gui/widgets.py` | Colours/fonts and small styled-widget helpers | yes |
+| `PlotterClass.py` | The `Plotter` object (settings + data) and the command-line prompts | no |
+| `plot_drawing.py` | **All matplotlib drawing**, one function per plot type | no |
+| `bode_math.py` | FFT / transfer-function maths | no |
+| `column_specs.py` | Reads/writes the per-signal tuples (old and new pickle layouts) | no |
+| `data_io.py` | Loads .xlsx / .csv / .mat | no |
+| `plot_output.py` | Saves PNG / SVG / pickle | no |
+| `pickle_io.py` | Loads old and new pickles safely | no |
 
-### Notes:
-1. Data must be in .csv or .xlsx or .mat files (doesn't matter which). Column titles must be in first row for .csv and .xlsx. Struct with 1xn or nx1 doubles for .mat files.
-2. This code assumes each trial takes place over the same amount of time. However, the data columns do NOT need to be the same length (useful if data is recorded at different rates, including for bode plots). This means if you try to plot trials that take DIFFERENT amounts of time, some of the data WILL be plotted INCORRECTLY.
+**Rule of thumb for GUI code:** a window should only (1) lay out widgets and (2) read their
+values. Anything that *does* something with those values (drawing, maths, saving) lives in
+a file with no tkinter, so it can be tested and reused without opening a window.
 
-### GUI + Sample Plot:
+## Changing things
 
-<p align="center">
-  <img src="https://github.com/ahedrick510/Python-Plotter/blob/main/Sample%20Data/Plots/pyplotter.png" width="45%" />
-  <img src="https://github.com/ahedrick510/Python-Plotter/blob/main/Sample%20Data/Plots/all-data-plotted.png" width="45%" />
-</p>
+* Different look for a plot type -> `plot_drawing.py`
+* New save format -> `plot_output.py` (+ one line in `gui/config_window.py`)
+* New field in a window -> that window's file in `gui/`
+
+## Pickles
+
+Old pickles keep working. `PlotterClass.py` must keep its name and `Plotter` its class name,
+because every `.pkl` stores the path `PlotterClass.Plotter`.
