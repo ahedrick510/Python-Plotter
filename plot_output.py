@@ -75,22 +75,25 @@ def editable_svg_text(fig):
     for ax in fig.axes:                    # make sure tick-label objects exist
         ax.get_xticklabels(); ax.get_yticklabels()
     texts = [t for t in fig.findobj(Text)]
+    # Tick-number formatters remember their own usetex flag.  The attribute is private and
+    # its public getter/setter don't exist in older matplotlib versions, so touch it only
+    # if it is there.
     formatters = [f for ax in fig.axes for f in (ax.xaxis.get_major_formatter(), ax.yaxis.get_major_formatter())
-                  if isinstance(f, ScalarFormatter)]
+                  if isinstance(f, ScalarFormatter) and hasattr(f, '_usetex')]
     saved_texts = [(t, t.get_usetex()) for t in texts]
-    saved_fmts = [(f, f.get_usetex()) for f in formatters]
+    saved_fmts = [(f, f._usetex) for f in formatters]
     try:
         for t, _ in saved_texts:
             t.set_usetex(False)
         for f, _ in saved_fmts:
-            f.set_usetex(False)
+            f._usetex = False
         with plt.rc_context({'svg.fonttype': 'none', 'text.usetex': False}):
             yield
     finally:
         for t, was in saved_texts:
             t.set_usetex(was)
         for f, was in saved_fmts:
-            f.set_usetex(was)
+            f._usetex = was
 
 
 def save_svg(fig, path):

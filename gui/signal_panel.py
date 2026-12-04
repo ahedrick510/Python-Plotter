@@ -211,6 +211,6 @@ class SignalPanel:
         grid.pack(anchor="w")
         for i, (lbl, var) in enumerate([("Start Freq (Hz)", self._start_freq),
                                         ("End Freq (Hz)", self._end_freq),
-                                        ("Sampling Rate (Hz)", self._sample_rate)]):
+                                        ("Sampling Rate of Input (Hz)", self._sample_rate)]):
             dim_label(grid, lbl).grid(row=0, column=i * 2, sticky="w", padx=(0, 4), pady=2)
             make_entry(grid, textvariable=var, width=10).grid(row=0, column=i * 2 + 1, padx=(0, 16))
