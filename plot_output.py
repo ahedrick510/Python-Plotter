@@ -7,6 +7,10 @@ import re
 from contextlib import contextmanager
 from dataclasses import dataclass
 
+import matplotlib.pyplot as plt
+from matplotlib.text import Text
+from matplotlib.ticker import ScalarFormatter
+
 from pickle_io import save_plotter_pickle
 
 
@@ -57,6 +61,44 @@ def scaled_fonts(fig, scale):
             t.set_fontsize(size)
 
 
+@contextmanager
+def editable_svg_text(fig):
+    """Make every piece of text in `fig` come out of an SVG save as real, editable text
+    (for Inkscape / Illustrator) instead of outlined shapes.
+
+    Two things stop that by default:
+      * matplotlib's svg.fonttype = 'path'  -> switched to 'none' while saving
+      * LaTeX text (usetex, used by the 'science' styles) is ALWAYS outlined by the SVG
+        backend -> usetex is switched off for the save, so such text is typeset by
+        matplotlib's own mathtext instead.  It looks very close but not identical.
+    Everything is put back afterwards, so the on-screen figure and PNGs are unaffected."""
+    for ax in fig.axes:                    # make sure tick-label objects exist
+        ax.get_xticklabels(); ax.get_yticklabels()
+    texts = [t for t in fig.findobj(Text)]
+    formatters = [f for ax in fig.axes for f in (ax.xaxis.get_major_formatter(), ax.yaxis.get_major_formatter())
+                  if isinstance(f, ScalarFormatter)]
+    saved_texts = [(t, t.get_usetex()) for t in texts]
+    saved_fmts = [(f, f.get_usetex()) for f in formatters]
+    try:
+        for t, _ in saved_texts:
+            t.set_usetex(False)
+        for f, _ in saved_fmts:
+            f.set_usetex(False)
+        with plt.rc_context({'svg.fonttype': 'none', 'text.usetex': False}):
+            yield
+    finally:
+        for t, was in saved_texts:
+            t.set_usetex(was)
+        for f, was in saved_fmts:
+            f.set_usetex(was)
+
+
+def save_svg(fig, path):
+    """Save `fig` as an SVG whose text stays editable."""
+    with editable_svg_text(fig):
+        fig.savefig(path, format="svg", bbox_inches="tight")
+
+
 def save_outputs(plotter, fig, opts):
     """Write whatever `opts` asks for.  Returns (saved_paths, warnings)."""
     saved, warnings = [], []
@@ -82,7 +124,7 @@ def save_outputs(plotter, fig, opts):
                 saved.append(path)
             if opts.save_svg:
                 path = os.path.join(plots_dir, _name_or_title(opts.svg_name, plotter) + ".svg")
-                fig.savefig(path, format="svg", bbox_inches="tight")
+                save_svg(fig, path)
                 saved.append(path)
 
     for p in saved:

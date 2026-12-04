@@ -28,7 +28,7 @@ import data_io
 import plot_drawing
 from column_specs import SignalSpec, build_entry
 from pickle_io import load_plotter_pickle, save_plotter_pickle
-from plot_output import safe_filename
+from plot_output import safe_filename, save_svg
 
 
 # Plotter class
@@ -108,13 +108,17 @@ class Plotter:
             save_plotter_pickle(self, os.path.join(pickle_dir, pickle_name + '.pkl'))
             print("Class pickled!")
 
-        for ext, kwargs in (('png', dict(dpi=300)), ('svg', dict(format='svg'))):
+        for ext in ('png', 'svg'):
             if input(f"Do you want to save the plot as an {ext} file? (y/n): ").lower() == 'y':
                 plots_dir = os.path.join(self.foldername, 'Plots')
                 os.makedirs(plots_dir, exist_ok=True)
                 plot_name = input("Enter name for figure (or hit enter to save as title of plot): ")
                 plot_name = safe_filename(plot_name or (self.title if self.title else 'plot'))
-                plt.savefig(os.path.join(plots_dir, f"{plot_name}.{ext}"), bbox_inches='tight', **kwargs)
+                path = os.path.join(plots_dir, f"{plot_name}.{ext}")
+                if ext == 'svg':
+                    save_svg(plt.gcf(), path)     # keeps text editable in Inkscape
+                else:
+                    plt.savefig(path, bbox_inches='tight', dpi=300)
                 print(f"Plot saved to {plots_dir} as {plot_name}.{ext}")
 
     # ------------------------------------------------------------------
